@@ -1,0 +1,377 @@
+{
+ "market": {
+  "S": 100,
+  "vol": 0.25,
+  "r": 0.04,
+  "q": 0.0,
+  "drift": 0.08,
+  "note": "Illustrative stock at 100 with 25% implied volatility, a 4% risk-free rate and no dividend. The real-world view (8% drift, realised volatility equal to implied) is used only for the second probability and expected value.",
+  "real_vol": 0.25
+ },
+ "costs": {
+  "option_half_spread_pct": 0.02,
+  "option_min_half_spread": 0.02,
+  "stock_half_spread": 0.01,
+  "note": "Each option is bought at mid plus, and sold at mid minus, the larger of 2% of its price and 2 cents; stock at 1 cent."
+ },
+ "strategies": {
+  "long_call": {
+   "name": "Long call",
+   "group": "Directional",
+   "bet": "The stock rises, by more than the premium",
+   "legs": [
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    }
+   ]
+  },
+  "long_put": {
+   "name": "Long put",
+   "group": "Directional",
+   "bet": "The stock falls, by more than the premium",
+   "legs": [
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    }
+   ]
+  },
+  "covered_call": {
+   "name": "Covered call",
+   "group": "Stock plus options",
+   "bet": "The stock drifts up slowly; you give up the upside above 105 for income",
+   "legs": [
+    {
+     "type": "stock",
+     "side": 1,
+     "qty": 1
+    },
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 1,
+     "K": 105,
+     "dte": 45
+    }
+   ]
+  },
+  "protective_put": {
+   "name": "Protective put",
+   "group": "Stock plus options",
+   "bet": "You own the stock and pay to cap the loss below 95",
+   "legs": [
+    {
+     "type": "stock",
+     "side": 1,
+     "qty": 1
+    },
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 95,
+     "dte": 45
+    }
+   ]
+  },
+  "collar": {
+   "name": "Collar",
+   "group": "Stock plus options",
+   "bet": "Stock protected below 95, paid for by giving up the upside above 105",
+   "legs": [
+    {
+     "type": "stock",
+     "side": 1,
+     "qty": 1
+    },
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 95,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 1,
+     "K": 105,
+     "dte": 45
+    }
+   ]
+  },
+  "bull_call_spread": {
+   "name": "Bull call spread",
+   "group": "Spreads",
+   "bet": "A moderate rise, to 110 at most",
+   "legs": [
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 1,
+     "K": 110,
+     "dte": 45
+    }
+   ]
+  },
+  "bear_put_spread": {
+   "name": "Bear put spread",
+   "group": "Spreads",
+   "bet": "A moderate fall, to 90 at most",
+   "legs": [
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "put",
+     "side": -1,
+     "qty": 1,
+     "K": 90,
+     "dte": 45
+    }
+   ]
+  },
+  "bull_put_spread": {
+   "name": "Bull put spread (credit)",
+   "group": "Spreads",
+   "bet": "The stock stays above 95",
+   "legs": [
+    {
+     "type": "put",
+     "side": -1,
+     "qty": 1,
+     "K": 95,
+     "dte": 45
+    },
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 90,
+     "dte": 45
+    }
+   ]
+  },
+  "ratio_call_spread": {
+   "name": "1x2 ratio call spread",
+   "group": "Spreads",
+   "bet": "A rise to about 110 and no further; losses are open-ended above",
+   "legs": [
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 2,
+     "K": 110,
+     "dte": 45
+    }
+   ]
+  },
+  "long_straddle": {
+   "name": "Long straddle",
+   "group": "Volatility",
+   "bet": "A big move either way, or a jump in implied volatility",
+   "legs": [
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    }
+   ]
+  },
+  "short_straddle": {
+   "name": "Short straddle",
+   "group": "Volatility",
+   "bet": "The stock stays near 100 and volatility falls; losses are open-ended",
+   "legs": [
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "put",
+     "side": -1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    }
+   ]
+  },
+  "long_strangle": {
+   "name": "Long strangle",
+   "group": "Volatility",
+   "bet": "A bigger move than the straddle needs, for a lower premium",
+   "legs": [
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 95,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 105,
+     "dte": 45
+    }
+   ]
+  },
+  "iron_condor": {
+   "name": "Iron condor",
+   "group": "Range",
+   "bet": "The stock stays between 95 and 105; the loss is capped by the 90 and 110 wings",
+   "legs": [
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 90,
+     "dte": 45
+    },
+    {
+     "type": "put",
+     "side": -1,
+     "qty": 1,
+     "K": 95,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 1,
+     "K": 105,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 110,
+     "dte": 45
+    }
+   ]
+  },
+  "iron_butterfly": {
+   "name": "Iron butterfly",
+   "group": "Range",
+   "bet": "The stock pins 100 at expiry; more credit than the condor, narrower range",
+   "legs": [
+    {
+     "type": "put",
+     "side": 1,
+     "qty": 1,
+     "K": 90,
+     "dte": 45
+    },
+    {
+     "type": "put",
+     "side": -1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 1,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 110,
+     "dte": 45
+    }
+   ]
+  },
+  "call_butterfly": {
+   "name": "Long call butterfly",
+   "group": "Range",
+   "bet": "The stock ends near 100; cheap to buy, small window",
+   "legs": [
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 90,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 2,
+     "K": 100,
+     "dte": 45
+    },
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 110,
+     "dte": 45
+    }
+   ]
+  },
+  "calendar_spread": {
+   "name": "Call calendar spread",
+   "group": "Time",
+   "bet": "The stock stays near 100 while the 30-day call decays faster than the 75-day one",
+   "legs": [
+    {
+     "type": "call",
+     "side": -1,
+     "qty": 1,
+     "K": 100,
+     "dte": 30
+    },
+    {
+     "type": "call",
+     "side": 1,
+     "qty": 1,
+     "K": 100,
+     "dte": 75
+    }
+   ]
+  }
+ }
+}

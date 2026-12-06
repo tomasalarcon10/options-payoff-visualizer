@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Options payoff visualizer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root { --ink:#1F2430; --muted:#5B6475; --line:#E3E7EE; --teal:#00798C; --orange:#D9822B; --red:#B3412E; --bg:#F7F8FA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Calibri, "Segoe UI", Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:18px 28px 6px; display:flex; justify-content:space-between; align-items:end; }
+  h1 { margin:0; font-size:25px; }
+  .sub { color:var(--muted); font-size:14px; margin-top:4px; }
+  .wrap { display:grid; grid-template-columns:370px 1fr 310px; gap:14px; padding:8px 28px 14px; }
+  .panel { background:white; border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .group { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:8px 0 4px; }
+  .chips button { border:1px solid var(--line); background:white; border-radius:14px; padding:4px 10px; margin:0 4px 5px 0; font-size:12.5px; cursor:pointer; }
+  .chips button.on { background:var(--teal); color:white; border-color:var(--teal); }
+  table.legs { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:6px; }
+  table.legs td, table.legs th { padding:3px 2px; border-bottom:1px solid var(--line); text-align:left; }
+  table.legs input, table.legs select { width:100%; font-size:12.5px; }
+  table.legs { table-layout:fixed; }
+  table.legs col.c1 { width:62px; } table.legs col.c2 { width:44px; } table.legs col.c3 { width:68px; } table.legs col.c4 { width:62px; } table.legs col.c5 { width:52px; } table.legs col.c6 { width:30px; }
+  .ctl { margin:8px 0; font-size:12.5px; color:var(--muted); }
+  .ctl label { display:flex; justify-content:space-between; }
+  .ctl b { color:var(--ink); }
+  input[type=range] { width:100%; }
+  .stat { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .stat span:first-child { color:var(--muted); }
+  .big { font-size:24px; font-weight:700; }
+  .bet { font-size:14px; line-height:1.4; padding:8px 10px; background:#EEF6F7; border-left:4px solid var(--teal); border-radius:4px; margin-bottom:8px; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:0 28px 24px; }
+  .small { font-size:12px; color:var(--muted); }
+  button.act { border:1px solid var(--line); background:white; padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12.5px; }
+  #caption { position:fixed; left:50%; bottom:36px; transform:translateX(-50%); background:rgba(31,36,48,.92); color:white; font-size:26px; padding:14px 26px; border-radius:10px; display:none; max-width:80%; text-align:center; z-index:10; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Options payoff visualizer</h1>
+  <div class="sub">Build any strategy from calls, puts and stock, priced with Black-Scholes, and see what it pays, what it risks and what it is really betting on. Per share; one contract = 100 shares.</div></div>
+  <div class="small">All base-case numbers come from <code>outputs/metrics.json</code>.</div>
+</header>
+<div class="wrap">
+  <div class="panel">
+    <div id="chips" class="chips"></div>
+    <div class="group">Legs</div>
+    <table class="legs" id="legs"></table>
+    <button class="act" id="add">+ Add leg</button>
+    <div class="group">Market at entry</div>
+    <div class="ctl"><label>Stock price <b id="v_S"></b></label><input id="S" type="range" min="50" max="150" step="1" value="100"></div>
+    <div class="ctl"><label>Implied volatility <b id="v_vol"></b></label><input id="vol" type="range" min="0.05" max="0.8" step="0.01" value="0.25"></div>
+    <div class="ctl"><label>Risk-free rate <b id="v_r"></b></label><input id="r" type="range" min="0" max="0.1" step="0.0025" value="0.04"></div>
+    <div class="group">Scenario after entry</div>
+    <div class="ctl"><label>Days passed <b id="v_t"></b></label><input id="t" type="range" min="0" max="45" step="1" value="0"></div>
+    <div class="ctl"><label>Change in implied volatility <b id="v_dv"></b></label><input id="dv" type="range" min="-0.15" max="0.15" step="0.01" value="0"></div>
+    <div class="group">Your view of the stock</div>
+    <div class="ctl"><label>Expected return (drift) <b id="v_mu"></b></label><input id="mu" type="range" min="-0.3" max="0.3" step="0.01" value="0.08"></div>
+    <div class="ctl"><label>Volatility you expect to realise <b id="v_rv"></b></label><input id="rv" type="range" min="0.05" max="0.8" step="0.01" value="0.25"></div>
+  </div>
+  <div class="panel"><div id="pay" style="height:640px"></div></div>
+  <div class="panel">
+    <div class="bet" id="bet"></div>
+    <div id="stats"></div>
+  </div>
+</div>
+<div class="row2">
+  <div class="panel"><div id="surf" style="height:430px"></div></div>
+  <div class="panel"><div id="grk" style="height:430px"></div></div>
+</div>
+<div id="caption"></div>
+<script>
+const C = __CFG__;
+const GRID_N = 1201;
+// ---------- maths, matching src/options.py ----------
+function erfc(x) {
+  if (x < 0) return 2 - erfc(-x);
+  if (x < 2.5) { let s = 0, t = x, n = 0; while (n < 200) { const term = t / (2 * n + 1); s += term; n++; t *= -x * x / n; if (Math.abs(term) < 1e-18) break; } return 1 - 2 / Math.sqrt(Math.PI) * s; }
+  let f = 0; for (let k = 120; k >= 1; k--) f = (k / 2) / (x + f); return Math.exp(-x * x) / Math.sqrt(Math.PI) / (x + f);
+}
+const ncdf = x => 0.5 * erfc(-x / Math.SQRT2), npdf = x => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+function bs(kind, S, K, T, r, q, vol) {
+  if (kind === "stock") return {price: S, delta: 1, gamma: 0, theta: 0, vega: 0};
+  if (T <= 0) { const intr = kind === "call" ? Math.max(S - K, 0) : Math.max(K - S, 0);
+    const d = kind === "call" ? (S > K ? 1 : 0) : (S < K ? -1 : 0); return {price: intr, delta: d, gamma: 0, theta: 0, vega: 0}; }
+  const sq = vol * Math.sqrt(T), d1 = (Math.log(S / K) + (r - q + 0.5 * vol * vol) * T) / sq, d2 = d1 - sq, dq = Math.exp(-q * T), dr = Math.exp(-r * T);
+  const gamma = dq * npdf(d1) / (S * sq), vega = S * dq * npdf(d1) * Math.sqrt(T) / 100;
+  let price, delta, theta;
+  if (kind === "call") { price = S * dq * ncdf(d1) - K * dr * ncdf(d2); delta = dq * ncdf(d1); theta = -S * dq * npdf(d1) * vol / (2 * Math.sqrt(T)) - r * K * dr * ncdf(d2) + q * S * dq * ncdf(d1); }
+  else { price = K * dr * ncdf(-d2) - S * dq * ncdf(-d1); delta = -dq * ncdf(-d1); theta = -S * dq * npdf(d1) * vol / (2 * Math.sqrt(T)) + r * K * dr * ncdf(-d2) - q * S * dq * ncdf(-d1); }
+  return {price, delta, gamma, theta: theta / 365, vega};
+}
+const halfSpread = (kind, p, c) => kind === "stock" ? c.stock_half_spread : Math.max(c.option_min_half_spread, c.option_half_spread_pct * p);
+function entry(legs, m, c) { let tot = 0, mid = 0;
+  for (const L of legs) { const p = bs(L.type, m.S, L.K || 0, (L.dte || 0) / 365, m.r, m.q, m.vol).price, hs = halfSpread(L.type, p, c);
+    tot += L.side * L.qty * (L.side > 0 ? p + hs : p - hs); mid += L.side * L.qty * p; }
+  return [tot, mid]; }
+const horizon = legs => { const d = legs.filter(L => L.type !== "stock").map(L => L.dte); return d.length ? Math.min(...d) : 30; };
+function value(legs, S, dp, m, dv = 0) { let v = 0;
+  for (const L of legs) { const T = Math.max((L.dte || 0) - dp, 0) / 365; v += L.side * L.qty * bs(L.type, S, L.K || 0, T, m.r, m.q, Math.max(m.vol + dv, 0.01)).price; }
+  return v; }
+function greeks(legs, S, dp, m, dv = 0) { const g = {delta: 0, gamma: 0, theta: 0, vega: 0};
+  for (const L of legs) { const T = Math.max((L.dte || 0) - dp, 0) / 365, x = bs(L.type, S, L.K || 0, T, m.r, m.q, Math.max(m.vol + dv, 0.01));
+    for (const k in g) g[k] += L.side * L.qty * x[k]; }
+  return g; }
+function grid(m, Td, vol) { const s = (vol || m.vol) * Math.sqrt(Math.max(Td, 1) / 365), lo = Math.log(m.S) - 6 * s, hi = Math.log(m.S) + 6 * s;
+  return Array.from({length: GRID_N}, (_, i) => Math.exp(lo + (hi - lo) * i / (GRID_N - 1))); }
+function lnpdf(x, S0, mu, vol, T) { const mm = Math.log(S0) + (mu - 0.5 * vol * vol) * T, s = vol * Math.sqrt(T), z = (Math.log(x) - mm) / s; return Math.exp(-0.5 * z * z) / (s * Math.sqrt(2 * Math.PI)); }
+function analyse(legs, m, c, drift, realVol) {
+  const H = horizon(legs), [paid, mid] = entry(legs, m, c), rv = realVol, xs = grid(m, H, Math.max(m.vol, rv));
+  const pnl = xs.map(x => value(legs, x, H, m) - paid), T = H / 365;
+  const out = {horizon_days: H, net_debit: paid, net_debit_mid: mid, cost_of_spread: paid - mid};
+  const hi = (pnl[GRID_N - 1] - pnl[GRID_N - 2]) / (xs[GRID_N - 1] - xs[GRID_N - 2]), z0 = value(legs, 1e-9, H, m) - paid;
+  out.max_profit = hi > 1e-6 ? null : Math.max(Math.max(...pnl), z0);
+  out.max_loss = hi < -1e-6 ? null : Math.min(Math.min(...pnl), z0);
+  const be = [], f = x => value(legs, x, H, m) - paid;
+  for (let i = 0; i < GRID_N - 1; i++) if ((pnl[i] <= 0 && 0 < pnl[i + 1]) || (pnl[i] > 0 && 0 >= pnl[i + 1])) {
+    let a = xs[i], b = xs[i + 1], fa = pnl[i];
+    for (let k = 0; k < 60; k++) { const mm = 0.5 * (a + b), fm = f(mm); if ((fa <= 0) === (fm <= 0)) { a = mm; fa = fm; } else b = mm; }
+    be.push(0.5 * (a + b)); }
+  out.breakevens = be;
+  const dl = (Math.log(xs[GRID_N - 1]) - Math.log(xs[0])) / (GRID_N - 1);
+  for (const [name, mu, vv] of [["risk_neutral", m.r - m.q, m.vol], ["real_world", drift - m.q, rv]]) {
+    const w = xs.map(x => lnpdf(x, m.S, mu, vv, T) * dl); w[0] *= 0.5; w[GRID_N - 1] *= 0.5;
+    const tot = w.reduce((s, v) => s + v, 0);
+    out["pop_" + name] = w.reduce((s, v, i) => s + (pnl[i] > 0 ? v : 0), 0) / tot;
+    const ev = w.reduce((s, v, i) => s + v * (pnl[i] + paid), 0) / tot;
+    out["ev_" + name] = Math.exp(-m.r * T) * ev - paid;
+    if (name === "real_world") out._w = w.map(v => v / tot / dl);
+  }
+  const g = greeks(legs, m.S, 0, m); for (const k in g) out["greek_" + k] = g[k];
+  const risk = out.max_loss !== null ? -out.max_loss : null;
+  out.reward_to_risk = (out.max_profit !== null && risk && risk > 0) ? out.max_profit / risk : null;
+  out._xs = xs; out._pnl = pnl;
+  return out;
+}
+
+// ---------- state and UI ----------
+let lite = false;   // skip the lower charts (used while recording the demo)
+let current = "iron_condor", legs = JSON.parse(JSON.stringify(C.strategies[current].legs));
+const $ = id => document.getElementById(id);
+const groups = {}; for (const [k, s] of Object.entries(C.strategies)) (groups[s.group] = groups[s.group] || []).push(k);
+$("chips").innerHTML = Object.entries(groups).map(([g, ks]) => `<div class="group">${g}</div>` + ks.map(k => `<button data-k="${k}">${C.strategies[k].name}</button>`).join("")).join("");
+document.querySelectorAll("#chips button").forEach(b => b.onclick = () => pick(b.dataset.k));
+function pick(k) { current = k; legs = JSON.parse(JSON.stringify(C.strategies[k].legs)); drawLegs(); render(); }
+function drawLegs() {
+  document.querySelectorAll("#chips button").forEach(b => b.classList.toggle("on", b.dataset.k === current));
+  let h = '<colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"></colgroup><tr><th>Side</th><th>Qty</th><th>Type</th><th>Strike</th><th>Days</th><th></th></tr>';
+  legs.forEach((L, i) => { h += `<tr><td><select data-i="${i}" data-f="side"><option value="1" ${L.side > 0 ? "selected" : ""}>Buy</option><option value="-1" ${L.side < 0 ? "selected" : ""}>Sell</option></select></td>
+    <td><input data-i="${i}" data-f="qty" type="number" min="1" value="${L.qty}"></td>
+    <td><select data-i="${i}" data-f="type">${["call", "put", "stock"].map(t => `<option ${L.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+    <td><input data-i="${i}" data-f="K" type="number" step="1" value="${L.type === "stock" ? "" : L.K}" ${L.type === "stock" ? "disabled" : ""}></td>
+    <td><input data-i="${i}" data-f="dte" type="number" min="1" value="${L.type === "stock" ? "" : L.dte}" ${L.type === "stock" ? "disabled" : ""}></td>
+    <td><button class="act" data-del="${i}">x</button></td></tr>`; });
+  $("legs").innerHTML = h;
+  $("legs").querySelectorAll("input, select").forEach(e => e.onchange = () => { const L = legs[+e.dataset.i], f = e.dataset.f;
+    L[f] = f === "type" ? e.value : +e.value; if (L.type !== "stock") { L.K = L.K || 100; L.dte = L.dte || 45; } current = "custom"; drawLegs(); render(); });
+  $("legs").querySelectorAll("button[data-del]").forEach(b => b.onclick = () => { legs.splice(+b.dataset.del, 1); current = "custom"; drawLegs(); render(); });
+}
+$("add").onclick = () => { legs.push({type: "call", side: 1, qty: 1, K: 100, dte: 45}); current = "custom"; drawLegs(); render(); };
+const pct = x => (x * 100).toFixed(1) + "%", money = x => x === null ? "Unlimited" : (x >= 0 ? "" : "-") + "$" + Math.abs(x).toFixed(2);
+function mkt() { return {S: +$("S").value, vol: +$("vol").value, r: +$("r").value, q: 0}; }
+function render() {
+  if (!legs.length) return;
+  const m = mkt(), mu = +$("mu").value, rv = +$("rv").value, dv = +$("dv").value, H = horizon(legs);
+  $("t").max = H; const t = Math.min(+$("t").value, H);
+  for (const [id, f] of [["S", x => "$" + x], ["vol", pct], ["r", pct], ["t", x => x + " of " + H], ["dv", x => (x >= 0 ? "+" : "") + (x * 100).toFixed(0) + " pts"], ["mu", pct], ["rv", pct]])
+    $("v_" + id).textContent = f(+$(id).value);
+  const A = analyse(legs, m, C.costs, mu, rv);
+  // payoff chart on +-3 sd of the wider volatility
+  const s = Math.max(m.vol, rv) * Math.sqrt(H / 365), xs = Array.from({length: 241}, (_, i) => m.S * Math.exp(-3 * s + 6 * s * i / 240));
+  const atH = xs.map(x => value(legs, x, H, m) - A.net_debit), atT = xs.map(x => value(legs, x, t, m, dv) - A.net_debit);
+  const dens = xs.map(x => lnpdf(x, m.S, mu - m.q, rv, H / 365) / x);
+  const dmax = Math.max(...dens), ymax = Math.max(...atH, ...atT), ymin = Math.min(...atH, ...atT), span = Math.max(ymax - ymin, 1);
+  const tr = [
+    {x: xs, y: xs.map(() => ymin), mode: "lines", line: {width: 0}, showlegend: false, hoverinfo: "skip"},
+    {x: xs, y: dens.map(d => ymin + d / dmax * span * 0.35), mode: "lines", line: {width: 0}, fill: "tonexty", fillcolor: "rgba(0,121,140,0.10)", name: "Your view: where the stock ends", hoverinfo: "skip"},
+    {x: xs, y: atH.map(v => Math.max(v, 0)), mode: "lines", line: {width: 0}, fill: "tozeroy", fillcolor: "rgba(0,121,140,0.18)", showlegend: false, hoverinfo: "skip"},
+    {x: xs, y: atH.map(v => Math.min(v, 0)), mode: "lines", line: {width: 0}, fill: "tozeroy", fillcolor: "rgba(179,65,46,0.15)", showlegend: false, hoverinfo: "skip"},
+    {x: xs, y: atH, mode: "lines", name: `P/L at expiry (day ${H})`, line: {color: "#1F2430", width: 3}},
+    {x: xs, y: atT, mode: "lines", name: t === 0 && dv === 0 ? "P/L today (marked at mid)" : `P/L on day ${t}${dv ? ", IV " + (dv > 0 ? "+" : "") + (dv * 100).toFixed(0) + " pts" : ""}`, line: {color: "#D9822B", width: 2.5, dash: "dash"}},
+    {x: A.breakevens, y: A.breakevens.map(() => 0), mode: "markers", name: "Breakeven", marker: {color: "#00798C", size: 11, symbol: "diamond"}},
+  ];
+  Plotly.react("pay", tr, {title: {text: (C.strategies[current] ? C.strategies[current].name : "Custom strategy") + `: profit and loss per share`, font: {size: 17}},
+    xaxis: {title: "Stock price", tickprefix: "$"}, yaxis: {title: "Profit / loss", tickprefix: "$", zeroline: true, zerolinecolor: "#9AA3B2"},
+    shapes: [{type: "line", x0: m.S, x1: m.S, y0: ymin, y1: ymax, line: {color: "#9AA3B2", dash: "dot"}}],
+    legend: {orientation: "h", y: -0.16}, margin: {l: 60, r: 15, t: 45, b: 40}, font: {family: "Calibri, Arial"}}, {displayModeBar: false});
+  // stats
+  const g = greeks(legs, m.S, t, m, dv);
+  $("bet").innerHTML = "<b>The bet:</b> " + (C.strategies[current] ? C.strategies[current].bet : "your own combination of legs") +
+    `<br><span class="small">Delta ${g.delta.toFixed(2)} (direction), gamma ${g.gamma.toFixed(3)} (movement), theta ${g.theta >= 0 ? "+" : ""}${g.theta.toFixed(3)}/day (time), vega ${g.vega >= 0 ? "+" : ""}${g.vega.toFixed(3)} per vol point.</span>`;
+  const st = [["Net " + (A.net_debit >= 0 ? "debit" : "credit"), "$" + Math.abs(A.net_debit).toFixed(2)], ["Of which bid-ask cost", "$" + A.cost_of_spread.toFixed(2)],
+    ["Max profit", money(A.max_profit)], ["Max loss", money(A.max_loss)], ["Reward / risk", A.reward_to_risk === null ? "n/a" : A.reward_to_risk.toFixed(2)],
+    ["Breakevens", A.breakevens.length ? A.breakevens.map(x => "$" + x.toFixed(2)).join(", ") : "none"],
+    ["Probability of profit, market-implied", pct(A.pop_risk_neutral)], ["Probability of profit, your view", pct(A.pop_real_world)],
+    ["Expected P/L, market-implied", money(A.ev_risk_neutral)], ["Expected P/L, your view", money(A.ev_real_world)]];
+  $("stats").innerHTML = st.map(([a, b], i) => `<div class="stat"><span>${a}</span><span class="${i === 9 ? "big" : ""}" style="${i === 9 ? "color:" + (A.ev_real_world >= 0 ? "#00798C" : "#B3412E") : ""}">${b}</span></div>`).join("") +
+    `<div class="small" style="margin-top:8px">Market-implied: the stock drifts at the risk-free rate with the implied volatility, so every strategy is worth what it costs and the expected P/L is just minus the bid-ask cost. Your view: your drift and the volatility you expect. Expected P/L is in today's money, at the first expiry (day ${H}).</div>`;
+  if (lite) { window.__last = {A, legs: JSON.parse(JSON.stringify(legs)), m, mu, rv}; return; }
+  // 3D surface
+  const sx = Array.from({length: 61}, (_, i) => m.S * Math.exp(-3 * s + 6 * s * i / 60)), ts = Array.from({length: 31}, (_, j) => H * j / 30);
+  const Z = ts.map(tt => sx.map(x => value(legs, x, tt, m, dv) - A.net_debit));
+  Plotly.react("surf", [{type: "surface", x: sx, y: ts, z: Z, colorscale: [[0, "#B3412E"], [0.5, "#F7F7F7"], [1, "#00798C"]], cmid: 0, showscale: false}],
+    {title: {text: "P/L over stock price and time", font: {size: 15}}, scene: {xaxis: {title: {text: "Stock price"}}, yaxis: {title: {text: "Days passed"}}, zaxis: {title: {text: "P/L"}}, camera: {eye: {x: 1.5, y: -1.6, z: 0.9}}},
+     margin: {l: 0, r: 0, t: 35, b: 0}, font: {family: "Calibri, Arial"}}, {displayModeBar: false});
+  const G = sx.map(x => greeks(legs, x, t, m, dv));
+  Plotly.react("grk", ["delta", "gamma", "theta", "vega"].map((k, i) => ({x: sx, y: G.map(gg => gg[k]), name: k, xaxis: "x" + (i + 1), yaxis: "y" + (i + 1), line: {color: ["#2B4C9B", "#00798C", "#D9822B", "#7A5195"][i], width: 2}})),
+    {grid: {rows: 2, columns: 2, pattern: "independent"}, title: {text: `Greeks on day ${t} across stock prices`, font: {size: 15}}, showlegend: false,
+     annotations: ["Delta (direction)", "Gamma (movement)", "Theta per day (time)", "Vega per vol point"].map((tx, i) => ({text: tx, xref: "x" + (i + 1) + " domain", yref: "y" + (i + 1) + " domain", x: 0.02, y: 1.08, showarrow: false, font: {size: 12}})),
+     margin: {l: 45, r: 10, t: 45, b: 30}, font: {family: "Calibri, Arial", size: 11}}, {displayModeBar: false});
+  window.__last = {A, legs: JSON.parse(JSON.stringify(legs)), m, mu, rv};
+}
+document.querySelectorAll("input[type=range]").forEach(e => e.addEventListener("input", render));
+window.__api = {setLite: v => { lite = v; render(); }, analyse, bs, value, greeks, entry, erfc, C, pick, render, setCaption: (t) => { const c = $("caption"); c.style.display = t ? "block" : "none"; c.textContent = t || ""; }};
+drawLegs(); render();
+</script>
+</body>
+</html>
